@@ -1,6 +1,6 @@
 const labels = {
   progress: '任务进展', review: '评审通过 · 待验收', blocked: '需要处理',
-  result: '已结束', proposal: '补充要求 · 待确认',
+  done: '已完成', result: '已结束', proposal: '补充要求 · 待确认',
 };
 
 export function taskReport(params: Record<string, string>, viewer?: string) {

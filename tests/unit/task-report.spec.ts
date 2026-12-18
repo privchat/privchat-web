@@ -8,6 +8,7 @@ test('report snapshots preserve the distinction between review and acceptance', 
   expect(taskReport(report,'24')?.label).toBe('评审通过 · 待验收');
   expect(taskReport({...report,stage:'blocked'},'24')?.label).toBe('需要处理');
   expect(taskReport({...report,stage:'result'},'24')?.label).toBe('已结束');
+  expect(taskReport({...report,stage:'done'},'24')?.label).toBe('已完成');
 });
 
 test('unknown, malformed and foreign reports have no card action', () => {
