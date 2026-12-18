@@ -4,7 +4,6 @@ import { Monitor, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { PlatformApiError } from '@/lib/platform-errors';
 import { WorkspaceApi, type Node, type PairingView } from './api';
 import { roomFailure } from './room-observer';
 import { isNodeOnline, latestNodeContact } from './node-connection';
@@ -57,19 +56,16 @@ export function DevicePage({api}: {api: WorkspaceApi}) {
       }
     } finally {running.current = false; if (live.current) setBusy(false);}
   }
-  function verifyPairing(claimAssistant = false) {
+  function verifyPairing() {
     const pairingCode = code.trim();
     if (!pairingCode) return;
     void act(async () => {
       setPairingError('');
       try {
-        if (claimAssistant) await api.post('/assistant/personal/claim', {confirmed: true});
         const result = await api.approvePairing(pairingCode);
         if (live.current) {setPairing(result); setCode('');}
       } catch (e) {
-        const code = e instanceof PlatformApiError ? e.machineCode : undefined;
-        if (live.current) setPairingError(code === 'AGENT_ASSISTANT_NOT_CLAIMED' ? 'pairingNeedsAssistant'
-          : code === 'ASSISTANT_PERSONAL_UNAVAILABLE' ? 'unsupported' : roomFailure(e) === 'denied' ? 'denied' : 'error');
+        if (live.current) setPairingError(roomFailure(e) === 'denied' ? 'denied' : 'error');
         return;
       }
       if (live.current) await refresh();
@@ -134,9 +130,7 @@ export function DevicePage({api}: {api: WorkspaceApi}) {
           {pairing && <div role="status" className="break-words text-sm text-muted-foreground"><p>{label('pairingApproved')}</p><p>{pairing.deviceName} · {pairing.platform} · {pairing.runtimeVersion}</p><p>{label('expiresAt')}: {date(pairing.expiresAt)}</p></div>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={() => setAdding(false)}>{l('cancel')}</Button>
-            {pairingError === 'pairingNeedsAssistant'
-              ? <Button type="button" disabled={busy} onClick={() => verifyPairing(true)}>{label('claimAndPair')}</Button>
-              : <Button type="submit" disabled={busy || !code.trim()}>{l('verifyDeviceBtn')}</Button>}
+            <Button type="submit" disabled={busy || !code.trim()}>{l('verifyDeviceBtn')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
