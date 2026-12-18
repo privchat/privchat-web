@@ -1,3 +1,4 @@
+import { getActiveAccountKey } from '@/lib/active-account';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import type { PrivchatClient } from '@privchat/sdk';
@@ -223,7 +224,12 @@ function ItemRoute({api, client, viewerId, spaceId, itemId, executionId, renderS
     }).catch(() => {if (live) setError(true);});
     return () => {live = false;};
   }, [api, spaceId, itemId, executionId]);
-  const back = () => navigateWorkspace({view: 'space', spaceId});
+  const back = () => {
+    const origin = history.state?.chatOrigin;
+    if (origin && origin.uid === viewerId && origin.key === getActiveAccountKey() &&
+        origin.spaceId === spaceId && origin.itemId === itemId) history.back();
+    else navigateWorkspace({view: 'space', spaceId});
+  };
   if (error) return <section className="space-y-3"><Button variant="ghost" onClick={back}>{l('back')}</Button><p role="alert">{l('error')}</p></section>;
   if (!row || !space) return <section className="space-y-3"><Button variant="ghost" onClick={back}>{l('back')}</Button><p role="status">{l('loading')}</p></section>;
   const readOnly = space.archived !== 0 || !['owner', 'admin', 'member'].includes(space.myRole);

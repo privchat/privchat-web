@@ -812,7 +812,7 @@ export function VirtualMessageList({
                   memberNameByUid={memberNameByUid}
                   pinnedIds={pinnedIds}
                   onTogglePin={onTogglePin}
-                  showSenderName={showSenderName}
+                  direct={isGroup === false} showSenderName={showSenderName}
                 />
               </div>
             );

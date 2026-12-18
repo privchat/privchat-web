@@ -254,7 +254,7 @@ export function PlainMessageList({
               memberNameByUid={memberNameByUid}
               pinnedIds={pinnedIds}
               onTogglePin={onTogglePin}
-              showSenderName={showSenderName}
+              direct={isGroup === false} showSenderName={showSenderName}
             />
           );
         })}

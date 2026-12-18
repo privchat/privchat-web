@@ -49,6 +49,7 @@ export function MessageRow({
   canRevokeOthers,
   pinnedIds,
   onTogglePin,
+  direct,
   showSenderName,
   roleByUid,
   memberNameByUid,
@@ -85,6 +86,7 @@ export function MessageRow({
   onTogglePin?: (vm: MessageItemVM) => Promise<void>;
   /** Group-only(微信/Telegram 惯例):对方消息气泡上方显示发送者昵称。
    *  列表侧只在群聊、非本人、且与上一条不同发送者时置 true(连续消息降噪)。 */
+  direct?: boolean;
   showSenderName?: boolean;
   /** Group-only: uid → role ('owner'/'admin'/'member') — drives the
    *  【群主】/【管理】tag next to the sender name. */
@@ -280,7 +282,7 @@ export function MessageRow({
                 onJump={() => onJumpToReply(vm.reply_to!)}
               />
             )}
-            <MessageText official={vm.from_uid === '1'} sender={vm.from_uid} body={vm.body} isSelf={vm.is_self} />
+            <MessageText viewer={selfUid} official={direct && vm.from_uid === '1'} sender={direct ? vm.from_uid : undefined} body={vm.body} isSelf={vm.is_self} />
             <span
               className={cn(
                 'mt-1 self-end text-[10px] font-mono opacity-70 flex items-center gap-1',
