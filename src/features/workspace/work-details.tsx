@@ -231,7 +231,7 @@ export function WorkDetails({api, initial, client, viewerId, executionId, readOn
   const status = terminal ? label(`status_${item.status}`) : paused ? l(working ? 'taskPausing' : 'taskPaused')
     : working ? `${name(working)} · ${label(`execution_${working.state}`)}`
     : queued ? l('taskDirectoryQueue')
-    : reviewToRefresh && cycle?.state === 'needs_user' ? l('taskDecision')
+    : reviewToRefresh ? l('taskDecision')
     : passed ? l(deliveryReview ? 'taskReviewPassed' : 'unverifiedDelivery') : !question && developer?.state === 'unknown' ? label('unknown') : undefined;
 
   if (denied) return <section className="space-y-3"><Button variant="ghost" onClick={onBack}>{l('back')}</Button><p role="alert">{l('accessDenied')}</p></section>;
