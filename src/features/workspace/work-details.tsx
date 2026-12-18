@@ -188,7 +188,7 @@ export function WorkDetails({api, initial, client, viewerId, executionId, readOn
       request = intent.pendingRequest;
       await submitted;
       setUnknown(undefined);
-      if (request?.path === '/workspace/work-instruction/send') setDraft('');
+      if (request?.path === '/workspace/work-instruction/send' && !String(request.body.requestId).startsWith('add-')) setDraft('');
       await refresh().catch(() => {});
     } catch (failure) {
       if (request?.path === '/workspace/work-instruction/send' && !intent.hasPending &&
@@ -259,6 +259,13 @@ export function WorkDetails({api, initial, client, viewerId, executionId, readOn
     {snapshot && <ol aria-label={l('taskConversation')} className="space-y-6 py-6">
       {!entries.some(e => e.kind === 'requirement') && item.description.trim() && <li className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed">{item.description}</li>}
       {entries.map(entry => {
+        if (entry.kind === 'proposal') return canTalk && entry.text ? <li key={entry.id} className="space-y-2 rounded-xl border p-4 text-sm">
+          <strong>待确认的补充要求</strong>
+          <p className="whitespace-pre-wrap break-words">{entry.text}</p>
+          <p className="text-muted-foreground">追加到当前任务，可能中断当前执行并重新评审。</p>
+          <Button disabled={busy || intent.hasPending || !!unknown} onClick={() => void act('/workspace/work-instruction/send',
+            {workItemId: item.id, text: entry.text}, entry.id)}>确认追加</Button>
+        </li> : null;
         const key = `${entry.kind}:${entry.id}`;
         if (entry.kind === 'requirement') return entry.text?.trim() && <li key={key} className="ml-auto w-fit max-w-[85%]">
           <p className="whitespace-pre-wrap break-words rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed">{entry.text}</p>
