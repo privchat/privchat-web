@@ -6,7 +6,7 @@ import { getPlatformBaseUrl } from '@/lib/account-mode';
 import { getActiveAccountKey } from '@/lib/active-account';
 import { WorkspaceApi } from './api';
 
-export function useWorkspaceApi(client: PrivchatClient, provided?: WorkspaceApi) {
+export function useWorkspaceApi(client: Pick<PrivchatClient, 'sessionSnapshot'>, provided?: WorkspaceApi) {
   return useMemo(() => {
     if (provided) return provided;
     const uid = client.sessionSnapshot().user_id;
