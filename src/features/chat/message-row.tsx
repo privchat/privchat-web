@@ -280,7 +280,7 @@ export function MessageRow({
                 onJump={() => onJumpToReply(vm.reply_to!)}
               />
             )}
-            <MessageText official={vm.from_uid === '1'} body={vm.body} isSelf={vm.is_self} />
+            <MessageText official={vm.from_uid === '1'} sender={vm.from_uid} body={vm.body} isSelf={vm.is_self} />
             <span
               className={cn(
                 'mt-1 self-end text-[10px] font-mono opacity-70 flex items-center gap-1',

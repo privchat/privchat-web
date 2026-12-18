@@ -2,7 +2,7 @@ import { getActiveAccountKey } from '@/lib/active-account';
 import type { WorkspaceApi } from './api';
 import { CreateItemIntent, type ItemRecovery } from './create-item-intent';
 
-type SetupDraft = { title: string; description: string; acceptance: string; projectId: string; nodeId?: string; employeeId?: string; correctionLimit: string; manualReview?: boolean };
+type SetupDraft = { sharedKey?: string; title: string; description: string; acceptance: string; projectId: string; nodeId?: string; employeeId?: string; correctionLimit: string; manualReview?: boolean };
 
 /** Unsubmitted form fields only; the delivery journal owns accepted requests. */
 export function taskSetupDraft(scope: string | undefined, spaceId: string) {

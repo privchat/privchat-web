@@ -16,6 +16,17 @@ export function CreateItem({api, workspaceId, initialProjectId, draftScope, onBa
   const [intent] = useState(() => workspaceItemIntent(api, workspaceId));
   const [storage] = useState(() => taskSetupDraft(draftScope, workspaceId));
   const [restoredDraft] = useState(() => storage.load());
+  type Preview = {requestId: string; title: string; description: string; acceptance: string; projectId?: string | null};
+  const [previews, setPreviews] = useState<Preview[]>([]);
+  const [sharedKey, setSharedKey] = useState<string>();
+  useEffect(() => {
+    let current = true;
+    setPreviews([]);
+    setSharedKey(intent.input?.sharedKey ?? restoredDraft?.sharedKey);
+    api.get<Preview[]>('/workspace/work-item/drafts?workspaceId=' + encodeURIComponent(workspaceId))
+      .then(rows => { if (current && Array.isArray(rows)) setPreviews(rows); }).catch(() => {});
+    return () => { current = false; };
+  }, [api, workspaceId]);
   const [title, setTitle] = useState(intent.input?.title ?? restoredDraft?.title ?? '');
   const [description, setDescription] = useState(intent.input?.description ?? restoredDraft?.description ?? '');
   const [acceptance, setAcceptance] = useState(intent.input?.acceptance ?? restoredDraft?.acceptance ?? '');
@@ -64,7 +75,7 @@ export function CreateItem({api, workspaceId, initialProjectId, draftScope, onBa
   const locked = busy || intent.locked;
   const noWorkstation = nodesKnown && !nodes.some(node => node.revokedAt == null);
   function openSetup(route: WorkspaceRoute) {
-    if (!storage.save({title, description, acceptance, projectId,
+    if (!storage.save({sharedKey, title, description, acceptance, projectId,
       nodeId: nodeId || nodeChosen.current ? nodeId : undefined,
       employeeId: employeeId || employeeChosen.current ? employeeId : undefined,
       correctionLimit, manualReview})) {setDraftError(true); return;}
@@ -135,8 +146,8 @@ export function CreateItem({api, workspaceId, initialProjectId, draftScope, onBa
     let completed = false;
     try {
       if (intent.locked) await intent.retry(api);
-      else await intent.run(api, {workspaceId, title, description, acceptance, projectId: projectId || null}, assign ? {
-        employeeId, bindingId: selectedBinding!, text: [description || title, acceptance].filter(Boolean).join('\n\n'),
+      else await intent.run(api, {sharedKey, workspaceId, title: title.trim(), description: description.trim(), acceptance: acceptance.trim(), projectId: projectId || null}, assign ? {
+        employeeId, bindingId: selectedBinding!, text: sharedKey ? description.trim() || title.trim() : [description || title, acceptance].filter(Boolean).join('\n\n'),
         autoReview, ...(autoReview ? {correctionLimit: correctionLimit === '' ? null : Number(correctionLimit)} : {}),
         ...(employee?.previousResultUnknown && acknowledge ? {acknowledgeUnknown: acknowledge} : {}),
       } : undefined);
@@ -158,6 +169,12 @@ export function CreateItem({api, workspaceId, initialProjectId, draftScope, onBa
     {employeePages.error && <p role="alert" className="mt-3 text-sm text-destructive">{l(employeePages.errorCode ?? 'error')}</p>}
     {grantError && <p role="alert" className="mt-3 text-sm text-destructive">{l('grantFailed')}</p>}
     <fieldset disabled={locked} className="mt-1 space-y-0">
+      {!intent.locked && previews.map(draft => <Button key={draft.requestId} type="button" variant="outline"
+        disabled={busy || !metadataReady || sharedKey === draft.requestId} onClick={() => {
+          changeProject(draft.projectId ?? '');
+          setTitle(draft.title); setDescription(draft.description); setAcceptance(draft.acceptance);
+          setSharedKey(draft.requestId);
+        }}>{sharedKey === draft.requestId ? '已载入 · 确认后空间成员可见' : '载入草稿 · ' + draft.title}</Button>)}
       <label className="grid gap-1.5 py-[13px] text-sm font-medium">{l('title')}<input className={wsField} maxLength={200} value={title} onChange={e => setTitle(e.target.value)}/></label>
       <label className="grid gap-1.5 py-[13px] text-sm font-medium">{l('description')}<textarea className={wsField} maxLength={10000} value={description} onChange={e => setDescription(e.target.value)}/></label>
       <label className="grid gap-1.5 py-[13px] text-sm font-medium">{l('acceptance')}<textarea className={wsField} maxLength={10000} value={acceptance} onChange={e => setAcceptance(e.target.value)}/></label>

@@ -1,10 +1,14 @@
 import type { MessageContent } from '@privchat/sdk';
 import { WorkspaceNoticeLink } from './workspace-notice';
 import { getConfiguredAccountMode } from '@/lib/account-mode';
+import { useUserProfile } from '@privchat/react';
 import { Fragment } from 'react';
 import { cn } from '@/lib/utils';
 
-export function MessageText({ body, isSelf, official }: { official?: boolean; body: MessageContent; isSelf: boolean }) {
+export function MessageText({ body, isSelf, official, sender }: { sender?: string; official?: boolean; body: MessageContent; isSelf: boolean }) {
+  if (!official && sender && body.links?.some(link => link.route === 'workspace.task')) {
+    return <AssistantText sender={sender} body={body} isSelf={isSelf} />;
+  }
   if (official && getConfiguredAccountMode() === 'platform' && body.links?.length === 1) {
     const link = body.links[0]!;
     const { workspace_id: spaceId, work_item_id: itemId } = link.params;
@@ -50,4 +54,9 @@ export function MessageText({ body, isSelf, official }: { official?: boolean; bo
       {body.text.slice(cursor)}
     </span>
   );
+}
+
+function AssistantText({sender, body, isSelf}: {sender: string; body: MessageContent; isSelf: boolean}) {
+  const user = useUserProfile(sender);
+  return <MessageText body={body} isSelf={isSelf} official={user?.user_type === 3} />;
 }

@@ -2,7 +2,7 @@ import type { WorkExecution, WorkItem, WorkspaceApi } from './api';
 import { ConsoleIntent, type PendingConsoleRequest } from './console-intent';
 import { retainBlockedDelivery, isBlocked } from './delivery-receipt';
 
-export interface NewItemInput { workspaceId: string; title: string; description: string; acceptance: string; projectId: string | null }
+export interface NewItemInput { sharedKey?: string; workspaceId: string; title: string; description: string; acceptance: string; projectId: string | null }
 export interface NewAssignment { bindingId: string; employeeId: string; text: string; autoReview?: boolean; correctionLimit?: number | null; acknowledgeUnknown?: 'inspect' | 'rerun' }
 export interface ItemRecovery {
   input?: NewItemInput; assignment?: NewAssignment; item?: WorkItem;
@@ -46,9 +46,10 @@ export class CreateItemIntent {
     if (JSON.stringify({input: this.state.input, assignment: this.state.assignment}) !== JSON.stringify({input, assignment})) throw new Error('Retry the original work item');
     this.persist();
     if (!this.state.item) {
-      this.state.item = await this.create.run<WorkItem>(api, '/workspace/work-item/create', {...input}, 'requestId', item => {
+      const {sharedKey, ...fields} = input;
+      this.state.item = await this.create.run<WorkItem>(api, '/workspace/work-item/create', fields, 'requestId', item => {
         this.state.item = item; this.persist(); return false;
-      });
+      }, sharedKey);
       this.persist();
     }
     if (assignment) {
@@ -56,7 +57,7 @@ export class CreateItemIntent {
         this.state.assignmentReceipt = receipt;
         const blocked = retainBlockedDelivery(receipt);
         this.state.completed = !blocked; this.persist(); return blocked;
-      });
+      }, input.sharedKey ? "send-" + input.sharedKey : undefined);
       if (isBlocked(this.state.assignmentReceipt)) return this.state.item;
     }
     const item = this.state.item;
