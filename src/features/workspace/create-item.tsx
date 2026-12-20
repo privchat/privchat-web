@@ -16,7 +16,7 @@ export function CreateItem({api, workspaceId, initialProjectId, draftScope, onBa
   const [intent] = useState(() => workspaceItemIntent(api, workspaceId));
   const [storage] = useState(() => taskSetupDraft(draftScope, workspaceId));
   const [restoredDraft] = useState(() => storage.load());
-  type Preview = {requestId: string; title: string; description: string; acceptance: string; projectId?: string | null};
+  type Preview = {suggestedEmployeeId?: string | null; suggestedNodeId?: string | null; developerChoiceRequired?: boolean; requestId: string; title: string; description: string; acceptance: string; projectId?: string | null};
   const [previews, setPreviews] = useState<Preview[]>([]);
   const [sharedKey, setSharedKey] = useState<string>();
   useEffect(() => {
@@ -173,6 +173,14 @@ export function CreateItem({api, workspaceId, initialProjectId, draftScope, onBa
         disabled={busy || !metadataReady || sharedKey === draft.requestId} onClick={() => {
           changeProject(draft.projectId ?? '');
           setTitle(draft.title); setDescription(draft.description); setAcceptance(draft.acceptance);
+          if (draft.suggestedEmployeeId && draft.suggestedNodeId) {
+            nodeChosen.current = true;
+            employeeChosen.current = true;
+            setNodeId(draft.suggestedNodeId);
+            setEmployeeId(draft.suggestedEmployeeId);
+          } else if (draft.developerChoiceRequired) {
+            employeeChosen.current = true;
+          }
           setSharedKey(draft.requestId);
         }}>{sharedKey === draft.requestId ? '已载入 · 确认后空间成员可见' : '载入草稿 · ' + draft.title}</Button>)}
       <label className="grid gap-1.5 py-[13px] text-sm font-medium">{l('title')}<input className={wsField} maxLength={200} value={title} onChange={e => setTitle(e.target.value)}/></label>
