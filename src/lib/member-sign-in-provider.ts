@@ -5,7 +5,7 @@
 // contains the `/app` framework prefix) and are authed with the active
 // session's bearer token via the `{ code, message?, data? }` envelope.
 //
-// Server controller (privchat-application-module-member,
+// Server controller (neton-application-module-member,
 // `MemberSignInController`, `@Controller("/member/sign-in")`):
 //   GET  /member/sign-in/config/list                 → MemberSignInConfig[]
 //   GET  /member/sign-in/record/get-summary?userId=  → MemberSignInSummaryVO

@@ -6,7 +6,7 @@
 > - `privchat-docs/spec/05-feature/TOKEN_UNIFICATION_SPEC.md` v1.3
 > - `privchat-docs/spec/01-global/ACCOUNT_IDENTITY_SPEC.md` v1.2 — **partly superseded** by TOKEN_UNIFICATION (see §1.3)
 > Authoritative implementations:
-> - `privchat-application-module-member` `AuthController.kt` + `MemberAuthLogic.kt` (server side)
+> - `neton-application-module-account` `AuthController.kt` + `AccountAuthLogic.kt` (server side)
 > - `privchat-app/.../PlatformAccountLoginImpl.kt` (canonical native client; **mirror this**)
 
 ---
@@ -32,7 +32,7 @@ R8.0 design note 已经定了：能力矩阵、Provider 接口、UI capability g
 
 ### 1.2 没有 `imToken` / `imRefreshToken` / `imDeviceId` 字段
 
-服务端已收口（见 `privchat-application-module-member/.../MemberLoginResponse.kt` 头注释："严禁字段：im_token / im_refresh_token / im_device_id"）。Web 的 `LoginResult` 不要为这几个字段留位置。
+服务端已收口（见 `neton-application-module-account/.../AccountLoginResponse.kt` 头注释："严禁字段：im_token / im_refresh_token / im_device_id"）。Web 的 `LoginResult` 不要为这几个字段留位置。
 
 ### 1.3 ACCOUNT_IDENTITY_SPEC §5 的"双 token 模型"已被 TOKEN_UNIFICATION supersede
 
@@ -164,7 +164,7 @@ R8.3 只用 `scene=1`。改手机 / 改密码场景在已登录状态下走 `/me
 }
 ```
 
-> `deviceId` 在 R8.3 阶段**必填**（server 侧 `MemberAuthLogic.refreshToken` 显式要求；缺则 BadRequest "device_id is required for refresh"）。Web 持久化 session 已有 `device_id` 字段，刷新时直接传。
+> `deviceId` 在 R8.3 阶段**必填**（server 侧 `AccountAuthLogic.refreshToken` 显式要求；缺则 BadRequest "device_id is required for refresh"）。Web 持久化 session 已有 `device_id` 字段，刷新时直接传。
 
 成功响应：等同登录的 `LoginResponse`（新 access + 同一 refresh，phase A 不轮换 refresh）。
 
@@ -190,7 +190,7 @@ R8.3 只用 `scene=1`。改手机 / 改密码场景在已登录状态下走 `/me
 }
 ```
 
-强容错读取建议（与 native `PlatformMemberLoginResponse` 一致）：
+强容错读取建议（与 native `PlatformAccountLoginResponse` 一致）：
 
 | 字段 | Web 必读 | Web 可忽略 | 备注 |
 |------|----------|-----------|------|
@@ -269,11 +269,11 @@ PLATFORM mapping（R8.3 实现时严格按此映射）：
 
 | 来源 | `code` | `message`（机器码，仅日志，不展示）| Web 处理 |
 |------|--------|------------------|---------|
-| `MemberAuthLogic.login` 凭证错 | `10011` | `INVALID_CREDENTIALS` | `describePlatformError` → `login.error_invalid_credentials` |
+| `AccountAuthLogic.login` 凭证错 | `10011` | `INVALID_CREDENTIALS` | `describePlatformError` → `login.error_invalid_credentials` |
 | `verifySmsCode` 码过期 | 非 0 | `SMS_CODE_EXPIRED` | `describePlatformError` → `server_error.sms_code_expired` |
 | `verifySmsCode` 码错 | 非 0 | `SMS_CODE_INVALID` | `describePlatformError` → `server_error.sms_code_invalid` |
 | `requireE164` 格式错 | 非 0 | `"E.164 format required (+ followed by 8–15 digits)"` | UI 应在提交前本地校验 |
-| `MemberAuthLogic.smsLogin` 账号 disabled | `10007` | `ACCOUNT_DISABLED` | `describePlatformError` → `login.error_account_disabled` |
+| `AccountAuthLogic.smsLogin` 账号 disabled | `10007` | `ACCOUNT_DISABLED` | `describePlatformError` → `login.error_account_disabled` |
 | `refreshToken` device 不匹配 | 非 0 | `"device_id is required for refresh"` 等 | 失败即视为 refresh 不可用 → 踢回 LoginPage |
 
 ### 6.2 HTTP 层错误
@@ -317,7 +317,7 @@ R8.0 design note "Open question 2"（SMS code resend cooldown UX）由本节给�
 关键不变式：
 
 1. **`/auth/send-sms-code` 的 `data` 是 null**；UI 不要尝试从中读 cooldown / expires
-2. **SMS 码 5 分钟 TTL**（`SMS_CODE_TTL_SECONDS = 300L` in `MemberAuthLogic`）；UI 提示文案应说"5 分钟内有效"
+2. **SMS 码 5 分钟 TTL**（`SMS_CODE_TTL_SECONDS = 300L` in `AccountAuthLogic`）；UI 提示文案应说"5 分钟内有效"
 3. **SMS 码长度 4–8 数字**（`@Size(min=4, max=8)`）；server 当前生成 6 位
 4. **匹配后服务端立即消费**（Lua 原子 GETDEL）；同一个码不能用两次
 5. **手机号未注册 → SMS-login 自动注册**（`registerFromPrivchat`）；UI 不需要"切换到注册"按钮

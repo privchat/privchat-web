@@ -8,7 +8,7 @@
 
 ## 1. Goal / Non-goals
 
-**Goal**: 把 privchat-web 的 QR 登录路径完整对齐 `QR_LOGIN_SPEC` 主线 —— Web 端跟 **privchat-server** 通过 **unauth RPC** 完成扫码全流程，扫码成功后用 `MemberLoginResponse` 复用 SMS 登录的同一条 onLoggedIn 链路（RequiredActionsGate + IM 自动连接）。
+**Goal**: 把 privchat-web 的 QR 登录路径完整对齐 `QR_LOGIN_SPEC` 主线 —— Web 端跟 **privchat-server** 通过 **unauth RPC** 完成扫码全流程，扫码成功后用 `AccountLoginResponse` 复用 SMS 登录的同一条 onLoggedIn 链路（RequiredActionsGate + IM 自动连接）。
 
 **Non-goals**:
 - HTTP polling fallback —— **不做**。spec QR_API §2 把 `poll_token` 标为"备用，默认不启用"；QR_API §4.2 `GET /scenes/{id}` 不携带 token，正常路径就是 unauth RPC push
@@ -27,7 +27,7 @@
 | **privchat-application ↔ privchat-server** | HTTP（服务间） | 转发 scan/confirm/reject + 显式调 `/api/service/qr-login/scenes/{id}/push-authorized` | application 已实现 |
 | **Web ↔ privchat-application** | HTTP | **拿到 token 之后**的常规接口（profile / requiredActions / etc.），跟扫码流程本身**无关** | R7/R8.4 已实现 |
 
-扫码 in-flight 阶段（`created → scanned → authorized`）**Web 全程只跟 server 用 unauth RPC 对话**。authorized 拿到 `MemberLoginResponse` 之后，Web 走 SMS 同款 onLoggedIn 路径，从此进入"已登录 Web 生活"，跟 application HTTP 的接触面就是 R7/R8.4 那一套。
+扫码 in-flight 阶段（`created → scanned → authorized`）**Web 全程只跟 server 用 unauth RPC 对话**。authorized 拿到 `AccountLoginResponse` 之后，Web 走 SMS 同款 onLoggedIn 路径，从此进入"已登录 Web 生活"，跟 application HTTP 的接触面就是 R7/R8.4 那一套。
 
 ---
 
@@ -70,7 +70,7 @@ created  ── scan ─────▶  scanned  ── confirm ────▶
 | `waiting` | RPC 回 `{scene_id, qr_token, expires_at}` | 渲染二维码 + 倒计时（默认 90s） |
 | `scanned` | 收到 `qr_login.scanned` push | "已扫码，请在 App 上确认" + 头像/昵称（若 push 带） |
 | `authorizing` | UI 状态过渡（短暂） | "正在登录…" |
-| `authorized` | 收到 `qr_login.authorized` push | 立即 dispose + onLoggedIn(MemberLoginResponse) |
+| `authorized` | 收到 `qr_login.authorized` push | 立即 dispose + onLoggedIn(AccountLoginResponse) |
 | `rejected` | 收到 `qr_login.rejected` push | "已拒绝" + 重新生成按钮 |
 | `expired` | 收到 `qr_login.expired` push **或** 倒计时归零 | "已过期" + 自动 / 手动重新生成 |
 
@@ -118,7 +118,7 @@ route 字符串：`qr_login/create_scene`（unauth 白名单，spec QR_API §5.1
 
 二维码 payload = **JSON 字符串** `{"sceneId":"...","qrToken":"..."}`（R8.6 wire-fix）。
 
-> R8.5b 起初设想 payload 只放 `qr_token`，但 application 的 `/platform/qr-login/scan` 端点（spec QR_API §4.3）请求体要求 **同时** 携带 `scene_id` 和 `qr_token`（看 `privchat-application-module-member/.../QrLoginController.kt` 的 `PlatformScanQrSceneRequest`）。App 端扫到的字符串解析为 JSON 即可同时拿到两字段。
+> R8.5b 起初设想 payload 只放 `qr_token`，但 application 的 `/platform/qr-login/scan` 端点（spec QR_API §4.3）请求体要求 **同时** 携带 `scene_id` 和 `qr_token`（看 `neton-application-module-privchat/main/.../QrLoginController.kt` 的 `PlatformScanQrSceneRequest`）。App 端扫到的字符串解析为 JSON 即可同时拿到两字段。
 
 
 ### 5.3 Push 事件信封（spec QR_API §5.2 + QR_LOGIN_SPEC §5.2）
@@ -145,7 +145,7 @@ JSON 信封统一形态：
 | `qr_login.scanned` | `{ scanner_uid, scanner_avatar, scanner_display_name, scanned_at }` |
 | `qr_login.rejected` | `null` |
 | `qr_login.expired` | `null` |
-| `qr_login.authorized` | **`MemberLoginResponse` 完整 JSON**（见 §6） |
+| `qr_login.authorized` | **`AccountLoginResponse` 完整 JSON**（见 §6） |
 
 客户端解析守则：
 - 按 `topic.startsWith('qr_login.')` 过滤；不属于自己的 push 忽略
@@ -154,14 +154,14 @@ JSON 信封统一形态：
 
 ---
 
-## 6. authorized.data = `MemberLoginResponse`
+## 6. authorized.data = `AccountLoginResponse`
 
-这是 spec 主线最关键一条 —— `qr_login.authorized` push 的 `data` **不是** spec QR_LOGIN_SPEC §5.5 那个旧的 `imToken` shape，**是** R8.4a-server 统一后的 `MemberLoginResponse`（application 仓库 `controller/app/auth/dto/MemberLoginResponse.kt`，application 在 `QrLoginController.confirm()` 里调 `memberAuthLogic.issueLoginResponseForUid()` 拼出来，再调 server `push_qr_login_authorized` 透传过来）。
+这是 spec 主线最关键一条 —— `qr_login.authorized` push 的 `data` **不是** spec QR_LOGIN_SPEC §5.5 那个旧的 `imToken` shape，**是** R8.4a-server 统一后的 `AccountLoginResponse`（application 仓库 `controller/app/auth/dto/AccountLoginResponse.kt`，application 在 `QrLoginController.confirm()` 里调 `memberAuthLogic.issueLoginResponseForUid()` 拼出来，再调 server `push_qr_login_authorized` 透传过来）。
 
 Wire shape（与 SMS 登录 200 响应**逐字段一致**）：
 
 ```ts
-interface MemberLoginResponse {
+interface AccountLoginResponse {
   userId: number;
   accessToken: string;
   refreshToken: string;
@@ -227,7 +227,7 @@ export interface AccountAuthProvider {
 | UI | `LoginPage` 的 QR tab **仅** 在 `capabilities.qrLogin === true` 时渲染；BUILTIN 路径连 tab 都看不见 |
 | 测试 | 必须有一个 smoke 验证：BUILTIN 模式下 LoginPage 无 QR tab、`provider.startQrLogin` 为 undefined |
 
-为什么 PLATFORM-only：QR 登录依赖"另一台已登录设备 + application 签发统一 token"。BUILTIN 模式 application 不参与，无法签发 `MemberLoginResponse`，整套语义跑不通。强约束写在文档和代码两层。
+为什么 PLATFORM-only：QR 登录依赖"另一台已登录设备 + application 签发统一 token"。BUILTIN 模式 application 不参与，无法签发 `AccountLoginResponse`，整套语义跑不通。强约束写在文档和代码两层。
 
 ---
 
@@ -316,7 +316,7 @@ R8.5b smoke 列表（用 mock unauth client 验证 provider 行为）：
 | 3 | `connect()` reject | session 进入 `error{transport}`，不调 RPC |
 | 4 | `rpcCallTyped` reject | session 进入 `error{transport}` |
 | 5 | 收到 `qr_login.scanned` push | session 进入 `scanned`，带 scanner 信息 |
-| 6 | 收到 `qr_login.authorized` push（带完整 MemberLoginResponse） | session 进入 `authorized`，`result.requiredActions` 透传 |
+| 6 | 收到 `qr_login.authorized` push（带完整 AccountLoginResponse） | session 进入 `authorized`，`result.requiredActions` 透传 |
 | 7 | 收到 `qr_login.authorized` push，`requiredActions` 缺失 | `result.requiredActions === []`（wire-defense） |
 | 8 | 收到 `qr_login.rejected` push | session 进入 `rejected` |
 | 9 | 收到 `qr_login.expired` push | session 进入 `expired` |
@@ -330,4 +330,4 @@ R8.5d 真实 e2e 11 case 在该轮文档单独列。
 
 ## 14. 一句话总结
 
-**Web 用 unauth RPC 直连 server 申请 scene + 监听 4 个 push 事件；authorized event 的 `data` 字段就是 `MemberLoginResponse`，喂回 SMS 同款 `onLoggedIn` 路径；application 全程不参与扫码 in-flight 阶段；BUILTIN 模式连入口都不出现。**
+**Web 用 unauth RPC 直连 server 申请 scene + 监听 4 个 push 事件；authorized event 的 `data` 字段就是 `AccountLoginResponse`，喂回 SMS 同款 `onLoggedIn` 路径；application 全程不参与扫码 in-flight 阶段；BUILTIN 模式连入口都不出现。**

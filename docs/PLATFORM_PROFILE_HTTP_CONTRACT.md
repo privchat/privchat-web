@@ -9,7 +9,7 @@
 > - `privchat-docs/spec/07-application/MODULE_MEMBER_PROFILE_SPEC.md` v1.1
 > - `privchat-docs/spec/01-global/ACCOUNT_IDENTITY_SPEC.md` v1.2
 > Authoritative implementations:
-> - `privchat-application-module-member` `MemberUserController.kt` + `MemberProfileLogic.kt` (server side)
+> - `neton-application-module-account` `AccountSelfController.kt` + `AccountProfileLogic.kt` (server side)
 > - `privchat-app/.../platform/profile/PlatformProfileApiImpl.kt` (canonical native client; **mirror this**)
 
 ---
@@ -39,7 +39,7 @@ GET /member/user/get      → 404 (no /app prefix)
 GET /member/user/get  → 401 (path exists, needs token)
 ```
 
-Prior `MemberUserController` annotation used to write `@Controller("/member/user")` (absolute), producing a double `/app/member/user/...` mount; that was a historical quirk that's been cleaned up 2026-06-02. Clients must write single-layer paths only.
+Prior `AccountSelfController` annotation used to write `@Controller("/member/user")` (absolute), producing a double `/app/member/user/...` mount; that was a historical quirk that's been cleaned up 2026-06-02. Clients must write single-layer paths only.
 
 ### 1.2 Authorization
 All endpoints require `Authorization: Bearer <accessToken>`. Token is the unified token from R8.3 (HTTP + IM use the same one). 401 → trigger `refreshToken` from R8.3a; refresh fails → `clearSession()` + back to LoginPage.
@@ -217,13 +217,13 @@ Reuses R8.3a `PlatformError` taxonomy:
 
 ## 6. R8.4d endpoints (signatures only, not implemented in R8.4b)
 
-Documented for completeness; bodies land in R8.4d. Each follows the same pattern: `PUT ${baseUrl}/member/user/update-<field>` + Bearer + JSON body + envelope response with `data: null`. The Kotlin source of truth is `MemberUserController.kt`.
+Documented for completeness; bodies land in R8.4d. Each follows the same pattern: `PUT ${baseUrl}/member/user/update-<field>` + Bearer + JSON body + envelope response with `data: null`. The Kotlin source of truth is `AccountSelfController.kt`.
 
 ### 6.1 `PUT /member/user/update-avatar`
 Body: `{ fileId: string }` (returned from §6.2). Server validates: file exists, status=active, `owner_uid == caller`, `business_type == "member_avatar"`. Failures map to `PlatformApiError("AVATAR_FILE_NOT_FOUND" / "AVATAR_FILE_INACTIVE" / "INVALID_AVATAR_BUSINESS_TYPE")`.
 
 ### 6.2 `POST /infra/file/upload`
-Multipart with `file` + `businessType=member_avatar`. **Single `/app` layer** in URL (`AppFileController` annotation style different from `MemberUserController`). Returns `{ fileId, url, businessType, mimeType, size }`. Constraints: mime ∈ `{image/jpeg, image/png, image/webp}`, size ≤ 5 MB.
+Multipart with `file` + `businessType=member_avatar`. **Single `/app` layer** in URL (`AppFileController` annotation style different from `AccountSelfController`). Returns `{ fileId, url, businessType, mimeType, size }`. Constraints: mime ∈ `{image/jpeg, image/png, image/webp}`, size ≤ 5 MB.
 
 ### 6.3 `PUT /member/user/update-username`
 Body: `{ username: string }`. Server enforces 30-day rate limit + uniqueness + reserved-words + `@FreshAuth` (recent token). Response: `{ username, nextChangeAvailableAt: number }`. Map to `UpdateUsernameResult`. Username has its own UX (separate page in R8.4d, NOT part of any Required Action) per `PLATFORM_REQUIRED_ACTIONS_CONTRACT.md` §4.2.
