@@ -36,7 +36,10 @@ export function getBootstrapAuth(): BootstrapAuth {
 }
 
 function isWsGateway(url: string): boolean {
-  return url.startsWith('ws://') || url.startsWith('wss://');
+  try {
+    const parsed = new URL(url);
+    return ['ws:', 'wss:'].includes(parsed.protocol) && !parsed.username && !parsed.password && !parsed.hash;
+  } catch { return false; }
 }
 
 function readCache(): string[] {
@@ -49,11 +52,12 @@ function readCache(): string[] {
 }
 
 /** 同步读当前可用网关（动态 > 缓存）；无则 null。 */
+export function getBootstrapGateways(): readonly string[] {
+  return dynamicGateways.length ? [...dynamicGateways] : readCache();
+}
+
 export function getBootstrapGateway(): string | null {
-  if (dynamicGateways.length > 0) return dynamicGateways[0]!;
-  const cached = readCache();
-  if (cached.length > 0) return cached[0]!;
-  return null;
+  return getBootstrapGateways()[0] ?? null;
 }
 
 /** 拉取 bootstrap（幂等：本次运行成功一次后不再重复）。失败静默（调用方回退缓存/legacy）。 */

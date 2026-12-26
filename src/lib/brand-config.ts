@@ -18,7 +18,7 @@ export const brandConfig: BrandConfig = {
   tagline: (env.VITE_PRIVCHAT_TAGLINE ?? '').trim(),
   themePrimary: (env.VITE_PRIVCHAT_THEME_PRIMARY ?? '').trim(),
   themeAccent: (env.VITE_PRIVCHAT_THEME_ACCENT ?? '').trim(),
-  gatewayUrl: (env.VITE_PRIVCHAT_GATEWAY_URL ?? '').trim(),
+  gatewayUrl: (env.VITE_PRIVCHAT_GATEWAY_URL ?? '').split(',')[0]!.trim(),
 };
 
 /** 注入品牌 CSS 变量 + document.title。App 启动时调用一次。

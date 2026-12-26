@@ -1,3 +1,6 @@
+import { getConfiguredAccountMode } from './account-mode';
+import { getBootstrapGateways } from './bootstrap';
+import { gatewayOptions } from './gateways';
 import { PrivchatClient } from '@privchat/sdk';
 import { CacheDB } from '@privchat/sdk/cache-idb';
 import { DirectClientAdapter } from '@privchat/react';
@@ -23,8 +26,12 @@ export interface PrivchatHandle {
  * returned `client` reference, while React reads state through `adapter`.
  */
 export function createPrivchat(opts: CreatePrivchatOptions): PrivchatHandle {
+  const configured = (import.meta.env.VITE_PRIVCHAT_GATEWAY_URL ?? '').split(',').map((s: string) => s.trim());
+  const bootstrap = getConfiguredAccountMode() === 'platform' ? getBootstrapGateways() : [];
   const client = new PrivchatClient({
-    url: opts.url,
+    ...gatewayOptions(opts.url, bootstrap.length ? bootstrap : configured),
+    reconnect: { enabled: true },
+    heartbeat: { enabled: true },
     cache: { enabled: true, db: new CacheDB(opts.dbName ?? 'privchat-web-dev') },
   });
   const adapter = new DirectClientAdapter(client);

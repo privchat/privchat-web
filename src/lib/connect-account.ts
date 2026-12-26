@@ -1,3 +1,5 @@
+import { ensureBootstrap, getBootstrapGateways } from './bootstrap';
+import { getConfiguredAccountMode } from './account-mode';
 // R7.3 — single helper that takes a `PersistedSession`, runs the
 // R7.2b legacy → account-DB copy, builds a fresh `PrivchatHandle`
 // bound to the right Dexie name, connects + authenticates, and
@@ -38,6 +40,7 @@ export interface ConnectAccountResult {
 export async function connectAccount(
   session: PersistedSession,
 ): Promise<ConnectAccountResult> {
+  if (getConfiguredAccountMode() === 'platform' && !getBootstrapGateways().length) await ensureBootstrap();
   const accountKey = await accountKeyFor(session.url, session.user_id);
   const dbName = await resolveDbNameForActiveAccount(accountKey, (err) => {
     captureException(err, { source: 'connect-account.db-migration' });
