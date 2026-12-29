@@ -16,8 +16,17 @@ for (const [operation, fields] of [
     const { outputText } = ts.transpileModule(source, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
     });
+    const slots = new Map();
     const transport = {
-      activePlatform: () => ({ baseUrl: '/app', token: 'fixture' }),
+      async withPendingWrite(actor, route, input, key, send) {
+        assert.equal(actor, '1');
+        assert.equal(input.requestId, key);
+        if (!slots.has(route)) slots.set(route, key);
+        const result = await send(slots.get(route));
+        slots.delete(route);
+        return result;
+      },
+      activePlatform: () => ({ actor: '1', baseUrl: '/app', token: 'fixture' }),
       requireData: value => value,
       postAuthedEnvelope: async (_url, _token, body) => {
         bodies.push(JSON.stringify(body));
@@ -28,7 +37,7 @@ for (const [operation, fields] of [
     new Function('exports', 'require', outputText)(api, () => transport);
     const submit = requestId => api[operation]({ ...fields, requestId });
     await assert.rejects(submit('one'), /lost receipt/);
-    await submit('one');
+    await submit('reopened');
     await submit('two');
     assert.equal(bodies[0], bodies[1]);
     assert.deepEqual(bodies.map(body => JSON.parse(body).requestId), ['one', 'one', 'two']);

@@ -1,3 +1,4 @@
+import { withPendingWrite } from './pending-write';
 // PLATFORM wallet / red-packet / money-transfer over /app/* — port of
 // privchat-h5's platform-wallet-provider (RP-12 semantics: money cards are
 // server-injected; the client only calls platform APIs and renders).
@@ -179,11 +180,13 @@ export async function sendRedPacket(input: {
   greeting?: string;
 }): Promise<MoneySendResult> {
   // #85-A2: response is { orderId, deliveryStatus, messageId } (no full order). code=0 = funds accepted.
-  const { baseUrl, token } = activePlatform();
-  return requireData(
-    await postAuthedEnvelope<MoneySendResult>(`${baseUrl}/red-packet/send`, token, input),
-    'red-packet.send',
-  );
+  const { baseUrl, token, actor } = activePlatform();
+  return withPendingWrite(actor, baseUrl + '/sendRedPacket', input, input.requestId, async requestId => {
+    return requireData(
+      await postAuthedEnvelope<MoneySendResult>(`${baseUrl}/red-packet/send`, token, { ...input, requestId }),
+      'red-packet.send',
+    );
+  });
 }
 
 /** POST /red-packet/claim/{id} — 409 (business conflict) = empty/claimed/expired. */
@@ -225,11 +228,13 @@ export async function sendMoneyTransfer(input: {
   remark?: string;
 }): Promise<MoneySendResult> {
   // #85-A2: response is { orderId, deliveryStatus, messageId }. code=0 = funds accepted, not card delivered.
-  const { baseUrl, token } = activePlatform();
-  return requireData(
-    await postAuthedEnvelope<MoneySendResult>(`${baseUrl}/money-transfer/send`, token, input),
-    'money-transfer.send',
-  );
+  const { baseUrl, token, actor } = activePlatform();
+  return withPendingWrite(actor, baseUrl + '/sendMoneyTransfer', input, input.requestId, async requestId => {
+    return requireData(
+      await postAuthedEnvelope<MoneySendResult>(`${baseUrl}/money-transfer/send`, token, { ...input, requestId }),
+      'money-transfer.send',
+    );
+  });
 }
 
 /** GET /money-transfer/detail/{id} */
@@ -441,17 +446,19 @@ export async function deleteBankCard(id: number): Promise<void> {
 
 /** POST /wallet/withdraw/create — freezes funds on submit (PENDING), payout after review. */
 export async function createWithdraw(input: { requestId: string; bankCardId: number; amount: number }): Promise<WithdrawOrder> {
-  const { baseUrl, token } = activePlatform();
-  return toWithdrawOrder(
-    requireData(
-      await postAuthedEnvelope<Partial<WithdrawOrder>>(`${baseUrl}/wallet/withdraw/create`, token, {
-        requestId: input.requestId, bankCardId: input.bankCardId,
-        amount: input.amount,
-        currency: 'CNY',
-      }),
-      'wallet.create-withdraw',
-    ),
-  );
+  const { baseUrl, token, actor } = activePlatform();
+  return withPendingWrite(actor, baseUrl + '/createWithdraw', input, input.requestId, async requestId => {
+    return toWithdrawOrder(
+      requireData(
+        await postAuthedEnvelope<Partial<WithdrawOrder>>(`${baseUrl}/wallet/withdraw/create`, token, {
+          requestId, bankCardId: input.bankCardId,
+          amount: input.amount,
+          currency: 'CNY',
+        }),
+        'wallet.create-withdraw',
+      ),
+    );
+  });
 }
 
 /** GET /wallet/withdraw/list?pageNo&pageSize */
