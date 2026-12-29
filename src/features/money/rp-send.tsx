@@ -24,6 +24,9 @@ export function RedPacketSendView({
   const [count, setCount] = useState('1');
   const [greeting, setGreeting] = useState('');
   const [isLucky, setIsLucky] = useState(isGroup);
+  // Keep one key across retries of this form.
+  const [requestId] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, '0')).join(''));
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [delivery, setDelivery] = useState<string | null>(null);
@@ -52,6 +55,7 @@ export function RedPacketSendView({
     setSubmitting(true);
     try {
       const result = await sendRedPacket({
+        requestId,
         channelId,
         scene: isGroup ? 1 : 0,
         type: isLucky ? 1 : 0,

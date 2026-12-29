@@ -170,6 +170,9 @@ export function WithdrawView() {
   const [available, setAvailable] = useState(0);
   const [cards, setCards] = useState<BankCard[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Keep one key across retries of this form.
+  const [requestId] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, '0')).join(''));
   const [amount, setAmount] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -200,7 +203,7 @@ export function WithdrawView() {
     setBusy(true);
     setErr(null);
     try {
-      await createWithdraw({ bankCardId: selectedId, amount: fen });
+      await createWithdraw({ requestId, bankCardId: selectedId, amount: fen });
       money.open({ type: 'withdraw-orders' });
     } catch (e) {
       setErr(describeWalletError(e, false, t));

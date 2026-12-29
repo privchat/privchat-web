@@ -23,6 +23,9 @@ export function TransferSendView({
   const [amount, setAmount] = useState('');
   const [remark, setRemark] = useState('');
   const [confirming, setConfirming] = useState(false);
+  // Keep one key across retries of this form.
+  const [requestId] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    byte => byte.toString(16).padStart(2, '0')).join(''));
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const toUid = Number(toUserId);
@@ -46,6 +49,7 @@ export function TransferSendView({
     setSubmitting(true);
     try {
       await sendMoneyTransfer({
+        requestId,
         toUserId: toUid,
         channelId,
         amount: fen,

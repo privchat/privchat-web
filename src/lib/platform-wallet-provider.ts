@@ -170,6 +170,7 @@ function normTx(t: WalletTransaction): WalletTransaction {
 
 /** POST /red-packet/send */
 export async function sendRedPacket(input: {
+  requestId: string;
   channelId: string;
   scene: number;
   type: number;
@@ -217,6 +218,7 @@ export async function redPacketClaims(redPacketId: number | string): Promise<Red
 
 /** POST /money-transfer/send — instant credit; the confirm step is client UI only. */
 export async function sendMoneyTransfer(input: {
+  requestId: string;
   toUserId: number;
   channelId: string;
   amount: number;
@@ -438,12 +440,12 @@ export async function deleteBankCard(id: number): Promise<void> {
 }
 
 /** POST /wallet/withdraw/create — freezes funds on submit (PENDING), payout after review. */
-export async function createWithdraw(input: { bankCardId: number; amount: number }): Promise<WithdrawOrder> {
+export async function createWithdraw(input: { requestId: string; bankCardId: number; amount: number }): Promise<WithdrawOrder> {
   const { baseUrl, token } = activePlatform();
   return toWithdrawOrder(
     requireData(
       await postAuthedEnvelope<Partial<WithdrawOrder>>(`${baseUrl}/wallet/withdraw/create`, token, {
-        bankCardId: input.bankCardId,
+        requestId: input.requestId, bankCardId: input.bankCardId,
         amount: input.amount,
         currency: 'CNY',
       }),
