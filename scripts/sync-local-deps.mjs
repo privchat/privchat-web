@@ -91,3 +91,13 @@ if (rebuilt.length > 0 || outdated.length > 0) {
   }
   execSync('pnpm install', { cwd: root, stdio: 'inherit' });
 }
+
+// A file: snapshot can keep the previous transport API under the same beta version.
+// Load after pnpm refresh so the check uses the installed bytes consumed by the app.
+const { Packet, WIRE_MAX_METADATA_SIZE } = await import('@msgtrans/client');
+const context = Uint8Array.of(0, 255);
+const probe = Packet.oneWay(1, Uint8Array.of(7), context);
+if (WIRE_MAX_METADATA_SIZE !== 65535 || probe.metadataLength !== context.length ||
+    Packet.decodeExact(probe.encode()).metadata[1] !== 255) {
+  throw new Error('Expected MsgTrans 2.1 metadata API. Rebuild the sibling transport and refresh pnpm snapshots.');
+}
